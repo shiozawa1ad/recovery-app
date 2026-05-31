@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>回復記録アプリ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{
+  --green:#1D9E75;--green-l:#E1F5EE;--green-m:#9FE1CB;--green-d:#0F6E56;--green-dd:#085041;
+  --red:#E24B4A;--blue:#378ADD;--amber:#BA7517;
+  --bg:#F8F9F7;--sur:#FFFFFF;--sur2:#F1F3F0;
+  --bdr:rgba(0,0,0,0.09);--bdr2:rgba(0,0,0,0.05);
+  --tx:#1a1a18;--tx2:#6b6b68;--tx3:#a0a09d;
+  --r8:8px;--r12:12px;--r16:16px;--nav:64px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased}
+.shell{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.main{flex:1;overflow-y:auto;padding:1.25rem 1rem calc(var(--nav) + 1rem)}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:var(--nav);background:var(--sur);border-top:0.5px solid var(--bdr);display:flex;align-items:stretch;z-index:100}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;cursor:pointer;font-size:10px;font-weight:500;color:var(--tx3);font-family:inherit;transition:color .15s}
+.nb .ni{font-size:22px;line-height:1}
+.nb.on{color:var(--green)}
+.page{display:none}.page.on{display:block}
+.card{background:var(--sur);border:0.5px solid var(--bdr2);border-radius:var(--r16);padding:1rem 1.125rem;margin-bottom:.875rem}
+.sec{font-size:11px;color:var(--tx2);letter-spacing:.05em;margin-bottom:9px}
+.page-ttl{font-size:20px;font-weight:700;margin-bottom:2px}
+.page-sub{font-size:13px;color:var(--tx2);margin-bottom:1.1rem}
+.dlbl{font-size:13px;color:var(--tx2);margin-bottom:1rem}
+
+.mood-row{display:flex;gap:5px}
+.mb{flex:1;aspect-ratio:1;border:0.5px solid var(--bdr);border-radius:var(--r8);background:var(--sur2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:var(--tx2);transition:all .15s;font-family:inherit;padding:3px 2px}
+.mb .me{font-size:19px;line-height:1.2}
+.mb.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
+
+.srow{display:flex;gap:5px}
+.scb{flex:1;padding:7px 0;border:0.5px solid var(--bdr);border-radius:var(--r8);background:var(--sur2);cursor:pointer;font-size:13px;font-weight:500;color:var(--tx2);transition:all .15s;font-family:inherit}
+.scb.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
+
+.sl-row{display:flex;gap:10px}
+.sf{flex:1}.sf label{font-size:12px;color:var(--tx2);display:block;margin-bottom:4px}
+.sf input[type=time]{width:100%;padding:7px 10px;font-size:14px;border:0.5px solid var(--bdr);border-radius:var(--r8);background:var(--sur2);color:var(--tx);font-family:inherit}
+
+.ag{display:flex;flex-wrap:wrap;gap:5px}
+.ab{padding:5px 11px;border:0.5px solid var(--bdr);border-radius:20px;background:var(--sur2);cursor:pointer;font-size:12px;color:var(--tx2);transition:all .15s;font-family:inherit}
+.ab.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
+
+textarea{width:100%;min-height:90px;padding:10px;font-size:14px;font-family:inherit;border:0.5px solid var(--bdr);border-radius:var(--r8);background:var(--sur2);color:var(--tx);resize:none;line-height:1.8}
+textarea:focus{outline:none;border-color:var(--green)}
+.hint{font-size:11px;color:var(--tx3);margin-top:6px}
+
+.save-btn{width:100%;padding:13px;background:var(--green);color:#fff;border:none;border-radius:var(--r12);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;transition:opacity .15s;letter-spacing:.03em}
+.save-btn:hover{opacity:.88}
+.toast{background:var(--green);color:#fff;padding:8px 22px;border-radius:24px;font-size:13px;font-weight:500;text-align:center;margin:10px auto 0;display:none;max-width:220px}
+@keyframes fade{0%,70%{opacity:1}100%{opacity:0}}
+
+.chart-wrap{position:relative;height:155px;margin:6px 0 2px}
+
+.pi{display:flex;align-items:flex-start;gap:11px;padding:11px;border:0.5px solid var(--bdr2);border-radius:var(--r12);background:var(--sur);margin-bottom:8px}
+.pi.now{border-color:var(--green);background:var(--green-l)}
+.pdot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px}
+.dd{background:var(--green-l);color:var(--green-d)}
+.dn{background:var(--green);color:#fff}
+.dx{background:var(--sur2);color:var(--tx3)}
+.pt{font-size:14px;font-weight:500}
+.ps{font-size:12px;color:var(--tx2);margin-top:2px;line-height:1.5}
+.pnx{font-size:11px;color:var(--green-d);margin-top:5px;line-height:1.6}
+.pbg{margin-left:auto;font-size:11px;padding:3px 8px;border-radius:11px;flex-shrink:0;white-space:nowrap;font-weight:500}
+.bgd{background:var(--green-l);color:var(--green-d)}
+.bgn{background:var(--green);color:#fff}
+.bgx{background:var(--sur2);color:var(--tx2)}
+
+.cbox{background:var(--sur2);border-radius:var(--r8);padding:12px 14px;margin-bottom:1rem}
+.cttl{font-size:13px;font-weight:500;margin-bottom:8px}
+.crow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--bdr2)}
+.crow:last-child{border-bottom:none}
+.clbl{font-size:12px;color:var(--tx2);flex:1}
+.cval{font-size:12px;font-weight:500}
+.ok{color:var(--green)}.ng{color:var(--red)}.na{color:var(--tx3)}
+
+.prow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.875rem}
+.pbtn{padding:5px 13px;border:0.5px solid var(--bdr);border-radius:20px;background:var(--sur2);font-size:12px;color:var(--tx2);cursor:pointer;transition:all .15s;font-family:inherit}
+.pbtn.on{border-color:var(--green);background:var(--green-l);color:var(--green-d)}
+.crange{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.crange label{font-size:13px;color:var(--tx2);white-space:nowrap}
+.crange input[type=date]{padding:6px 10px;font-size:13px;border:0.5px solid var(--bdr);border-radius:var(--r8);background:var(--sur2);color:var(--tx);font-family:inherit}
+.plbl{font-size:12px;color:var(--tx3);margin-bottom:1rem}
+
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1rem}
+.sc{background:var(--sur2);border-radius:var(--r8);padding:11px 13px}
+.sl_{font-size:11px;color:var(--tx2);margin-bottom:3px}
+.sv_{font-size:24px;font-weight:700;line-height:1}
+.su_{font-size:12px;color:var(--tx2);margin-left:2px;font-weight:400}
+
+.de{padding:9px 0;border-bottom:0.5px solid var(--bdr2)}
+.de:last-child{border-bottom:none}
+.dd_{font-size:11px;color:var(--tx3);margin-bottom:3px}
+.dt_{font-size:13px;color:var(--tx);line-height:1.65}
+
+.actn{width:100%;padding:10px;border:0.5px solid var(--bdr);border-radius:var(--r8);background:none;font-size:14px;color:var(--tx);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;transition:background .15s;font-family:inherit}
+.actn:hover{background:var(--sur2)}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="main" id="main">
+
+<div id="p-record" class="page on">
+  <p class="dlbl" id="today-lbl"></p>
+  <div class="card">
+    <p class="sec">今の気分は？</p>
+    <div class="mood-row">
+      <button class="mb" data-v="1"><span class="me">😔</span><span>とても<br>つらい</span></button>
+      <button class="mb" data-v="2"><span class="me">😞</span><span>やや<br>つらい</span></button>
+      <button class="mb" data-v="3"><span class="me">😐</span><span>ふつう</span></button>
+      <button class="mb" data-v="4"><span class="me">🙂</span><span>まあよい</span></button>
+      <button class="mb" data-v="5"><span class="me">😊</span><span>よい</span></button>
+    </div>
+  </div>
+  <div class="card">
+    <p class="sec">睡眠</p>
+    <div class="sl-row">
+      <div class="sf"><label>就寝</label><input type="time" id="bed" value="23:00"></div>
+      <div class="sf"><label>起床</label><input type="time" id="wake" value="07:30"></div>
+    </div>
+    <p class="hint" id="sleep-hint"></p>
+  </div>
+  <div class="card">
+    <p class="sec">疲労感</p>
+    <div class="srow">
+      <button class="scb" data-v="1">1</button><button class="scb" data-v="2">2</button>
+      <button class="scb" data-v="3">3</button><button class="scb" data-v="4">4</button>
+      <button class="scb" data-v="5">5</button>
+    </div>
+    <p class="hint">1=ほとんど疲れなし　5=かなり疲れた</p>
+  </div>
+  <div class="card">
+    <p class="sec">今日できたこと（複数選択可）</p>
+    <div class="ag">
+      <button class="ab" data-a="outside">外に出た</button>
+      <button class="ab" data-a="walk">散歩した</button>
+      <button class="ab" data-a="meal">食事した</button>
+      <button class="ab" data-a="read">読書した</button>
+      <button class="ab" data-a="hobby">趣味を楽しんだ</button>
+      <button class="ab" data-a="talk">人と話した</button>
+      <button class="ab" data-a="chores">家事をした</button>
+    </div>
+  </div>
+  <div class="card">
+    <p class="sec">3行日記</p>
+    <textarea id="diary" placeholder="今日あったこと、感じたこと、明日やりたいこと。&#10;どんな小さなことでも大丈夫です。"></textarea>
+    <p class="hint">記録できない日があっても、それも大切な記録です。</p>
+  </div>
+  <button class="save-btn" id="save-btn">今日の記録を保存</button>
+  <div class="toast" id="toast">✓ 記録を保存しました</div>
+</div>
+
+<div id="p-graph" class="page">
+  <p class="page-ttl">体調グラフ</p>
+  <p class="page-sub">過去14日間の記録</p>
+  <div class="card"><p class="sec">気分の推移</p><div class="chart-wrap"><canvas id="c-mood"></canvas></div><p class="hint">1=とてもつらい　5=よい</p></div>
+  <div class="card"><p class="sec">睡眠時間の推移</p><div class="chart-wrap"><canvas id="c-sleep"></canvas></div><p class="hint">単位：時間</p></div>
+  <div class="card"><p class="sec">疲労感の推移</p><div class="chart-wrap"><canvas id="c-fatigue"></canvas></div><p class="hint">1=ほとんど疲れなし　5=かなり疲れた</p></div>
+</div>
+
+<div id="p-phase" class="page">
+  <p class="page-ttl">フェーズ判定</p>
+  <p class="page-sub">過去14日間の記録から自動で判定します</p>
+  <div class="cbox" id="crit-box"></div>
+  <div id="phase-list"></div>
+  <div class="card">
+    <p class="sec">フェーズ判定のしくみ</p>
+    <p style="font-size:13px;color:var(--tx2);line-height:1.8">記録データをもとに現在のフェーズを自動判定します。フェーズ3以降は主治医や支援者の承認が必要です。判定はあくまで目安です。主治医の指示を最優先にしてください。</p>
+  </div>
+</div>
+
+<div id="p-report" class="page">
+  <p class="page-ttl">診察レポート</p>
+  <p class="page-sub">主治医への報告用サマリー</p>
+  <div class="card">
+    <p class="sec">集計期間</p>
+    <div class="prow">
+      <button class="pbtn" data-d="7">直近7日</button>
+      <button class="pbtn on" data-d="14">直近14日</button>
+      <button class="pbtn" data-d="30">直近1ヶ月</button>
+      <button class="pbtn" data-d="0">カスタム</button>
+    </div>
+    <div id="custom-range" style="display:none">
+      <div class="crange">
+        <label>開始</label><input type="date" id="from-date">
+        <span style="color:var(--tx2)">〜</span>
+        <label>終了</label><input type="date" id="to-date">
+      </div>
+    </div>
+    <p class="plbl" id="period-lbl"></p>
+  </div>
+  <div class="sgrid" id="stat-grid"></div>
+  <div class="card">
+    <p class="sec">日記ハイライト</p>
+    <div id="diary-hl"></div>
+  </div>
+  <button class="actn">📄 PDFで書き出す（診察持参用）</button>
+  <button class="actn">🔗 担当医・支援者に共有</button>
+</div>
+
+</div>
+<nav>
+  <button class="nb on" data-p="record"><span class="ni">✏️</span>今日の記録</button>
+  <button class="nb" data-p="graph"><span class="ni">📈</span>グラフ</button>
+  <button class="nb" data-p="phase"><span class="ni">🪜</span>フェーズ</button>
+  <button class="nb" data-p="report"><span class="ni">📋</span>レポート</button>
+</nav>
+</div>
+
+<script>
+const STORE = 'recovery_v1';
+function load(){try{return JSON.parse(localStorage.getItem(STORE)||'{}')}catch{return{}}}
+function save(r){localStorage.setItem(STORE,JSON.stringify(r))}
+let records = load();
+
+function toISO(d){return d.toISOString().slice(0,10)}
+function today(){return toISO(new Date())}
+function fmtJP(s){const d=new Date(s+'T00:00:00');const w=['日','月','火','水','木','金','土'];return `${d.getMonth()+1}月${d.getDate()}日（${w[d.getDay()]}）`}
+function fmtShort(s){const d=new Date(s+'T00:00:00');return `${d.getMonth()+1}月${d.getDate()}日`}
+
+// ---- Record page ----
+const todayKey = today();
+document.getElementById('today-lbl').textContent = '📅 ' + new Date().getFullYear() + '年' + fmtJP(todayKey);
+
+let mood=null, fatigue=null, acts=new Set();
+const ex = records[todayKey]||{};
+if(ex.mood){mood=ex.mood; document.querySelector(`.mb[data-v="${mood}"]`)?.classList.add('on')}
+if(ex.fatigue){fatigue=ex.fatigue; document.querySelector(`.scb[data-v="${fatigue}"]`)?.classList.add('on')}
+if(ex.activities) ex.activities.forEach(a=>{acts.add(a);document.querySelector(`.ab[data-a="${a}"]`)?.classList.add('on')});
+if(ex.bedTime) document.getElementById('bed').value=ex.bedTime;
+if(ex.wakeTime) document.getElementById('wake').value=ex.wakeTime;
+if(ex.diary) document.getElementById('diary').value=ex.diary;
+
+document.querySelectorAll('.mb').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.mb').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); mood=+b.dataset.v;
+}));
+document.querySelectorAll('.scb').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.scb').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); fatigue=+b.dataset.v;
+}));
+document.querySelectorAll('.ab').forEach(b=>b.addEventListener('click',()=>{
+  const a=b.dataset.a;
+  if(acts.has(a)){acts.delete(a);b.classList.remove('on')}else{acts.add(a);b.classList.add('on')}
+}));
+
+function calcSleep(){
+  try{
+    const [bh,bm]=document.getElementById('bed').value.split(':').map(Number);
+    const [wh,wm]=document.getElementById('wake').value.split(':').map(Number);
+    let m=(wh*60+wm)-(bh*60+bm); if(m<0)m+=1440;
+    return +(m/60).toFixed(1);
+  }catch{return null}
+}
+function updateSleepHint(){
+  const s=calcSleep(); 
+  document.getElementById('sleep-hint').textContent=s!==null?`睡眠時間：約 ${s} 時間`:'';
+}
+document.getElementById('bed').addEventListener('change',updateSleepHint);
+document.getElementById('wake').addEventListener('change',updateSleepHint);
+updateSleepHint();
+
+document.getElementById('save-btn').addEventListener('click',()=>{
+  const entry={mood,fatigue,activities:[...acts],
+    bedTime:document.getElementById('bed').value,
+    wakeTime:document.getElementById('wake').value,
+    diary:document.getElementById('diary').value,
+    sleepHours:calcSleep(),date:todayKey};
+  records[todayKey]=entry; save(records);
+  const t=document.getElementById('toast');
+  t.style.display='block'; t.style.animation='none';
+  requestAnimationFrame(()=>{t.style.animation='fade 2.5s forwards'});
+  setTimeout(()=>t.style.display='none',2600);
+});
+
+// ---- Navigation ----
+let charts={};
+document.querySelectorAll('.nb').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.nb').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  const p=b.dataset.p;
+  document.getElementById('p-'+p).classList.add('on');
+  if(p==='graph') buildGraphs();
+  if(p==='phase') buildPhase();
+  if(p==='report') buildReport(14);
+}));
+
+// ---- Graphs ----
+function getLast(n){
+  const labels=[],mood=[],sleep=[],fatigue=[];
+  for(let i=n-1;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const k=toISO(d); const m=d.getMonth()+1,day=d.getDate();
+    labels.push(`${m}/${day}`);
+    const r=records[k];
+    mood.push(r?.mood??null); sleep.push(r?.sleepHours??null); fatigue.push(r?.fatigue??null);
+  }
+  return{labels,mood,sleep,fatigue};
+}
+function makeChart(id,data,labels,color,min,max,step){
+  if(charts[id]) charts[id].destroy();
+  charts[id]=new Chart(document.getElementById(id),{
+    type:'line',
+    data:{labels,datasets:[{data,borderColor:color,backgroundColor:color+'18',fill:true,borderWidth:2,pointRadius:4,pointBackgroundColor:color,spanGaps:true,tension:0.35}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:10},color:'#a0a09d'},grid:{color:'rgba(0,0,0,0.04)'}},
+              y:{min,max,ticks:{font:{size:10},color:'#a0a09d',stepSize:step},grid:{color:'rgba(0,0,0,0.04)'}}}}
+  });
+}
+function buildGraphs(){
+  const {labels,mood,sleep,fatigue}=getLast(14);
+  makeChart('c-mood',mood,labels,'#1D9E75',1,5,1);
+  makeChart('c-sleep',sleep,labels,'#378ADD',0,12,2);
+  makeChart('c-fatigue',fatigue,labels,'#D85A30',1,5,1);
+}
+
+// ---- Phase ----
+const PHASES=[
+  {id:1,title:'フェーズ 1　休養を整える',sub:'睡眠・食事・服薬リズムの安定',
+   next:'平均睡眠 6h以上（7日間）、記録継続 5日以上'},
+  {id:2,title:'フェーズ 2　外出に慣れる',sub:'近所への短時間外出・日課づくり',
+   next:'疲労感平均 3.0 以下、外出週5日以上 × 2週間、主治医の承認'},
+  {id:3,title:'フェーズ 3　活動を増やす',sub:'図書館・カフェなど滞在訓練',
+   next:'滞在訓練週3日以上、気分スコア 3.5 以上、主治医の承認'},
+  {id:4,title:'フェーズ 4　就労訓練',sub:'リワークプログラム・短時間勤務',
+   next:'リワーク修了、産業医・主治医の承認'},
+  {id:5,title:'フェーズ 5　職場復帰',sub:'段階的な業務再開・定期フォロー',next:''}
+];
+function avg(arr){const v=arr.filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b)/v.length:null}
+function buildPhase(){
+  const {mood,sleep,fatigue}=getLast(14);
+  const last7=getLast(7);
+  const avgMood=avg(mood), avgSleep14=avg(sleep), avgSleep7=avg(last7.sleep);
+  const avgFatigue=avg(fatigue);
+  const outingDays=getLast(14).mood.map((_,i)=>{
+    const d=new Date(); d.setDate(d.getDate()-(13-i)); const k=toISO(d);
+    return records[k]?.activities?.includes('outside')?1:0;
+  }).reduce((a,b)=>a+b,0);
+  const recDays7=last7.mood.filter((_,i)=>{
+    const d=new Date(); d.setDate(d.getDate()-(6-i)); const k=toISO(d);
+    return !!records[k];
+  }).length;
+
+  const c={
+    sleep6_7d: avgSleep7!==null?avgSleep7>=6:null,
+    sleep6_14d: avgSleep14!==null?avgSleep14>=6:null,
+    rec5_7d: recDays7>=5,
+    mood3: avgMood!==null?avgMood>=3:null,
+    outing7: outingDays>=7,
+    fatigue3: avgFatigue!==null?avgFatigue<=3:null,
+  };
+  const p1done=c.sleep6_7d===true&&c.rec5_7d;
+  const p2done=p1done&&c.mood3===true&&c.sleep6_14d===true&&c.outing7;
+  let cur=1; if(p2done)cur=3; else if(p1done)cur=2;
+
+  const crits=[
+    {lbl:'平均睡眠 6h以上（7日間）', val:avgSleep7!==null?avgSleep7.toFixed(1)+'h':'未記録', met:c.sleep6_7d},
+    {lbl:'記録継続 5日以上（7日間）', val:recDays7+'日', met:c.rec5_7d},
+    {lbl:'平均気分スコア 3以上（14日間）', val:avgMood!==null?avgMood.toFixed(1):'未記録', met:c.mood3},
+    {lbl:'外出日数 7日以上（14日間）', val:outingDays+'日', met:c.outing7},
+    {lbl:'平均疲労感 3以下（14日間）', val:avgFatigue!==null?avgFatigue.toFixed(1):'未記録', met:c.fatigue3},
+  ];
+  document.getElementById('crit-box').innerHTML=
+    '<p class="cttl">🤖 現在の判定根拠</p>'+
+    crits.map(c=>`<div class="crow"><span class="cval ${c.met===null?'na':c.met?'ok':'ng'}" style="font-size:15px;margin-right:2px">${c.met===null?'–':c.met?'✓':'✗'}</span><span class="clbl">${c.lbl}</span><span class="cval ${c.met===null?'na':c.met?'ok':'ng'}">${c.val}</span></div>`).join('');
+
+  document.getElementById('phase-list').innerHTML=PHASES.map(ph=>{
+    const done=ph.id<cur,now=ph.id===cur;
+    return `<div class="pi${now?' now':''}">
+      <div class="pdot ${done?'dd':now?'dn':'dx'}">${done?'✓':now?'▶':'🔒'}</div>
+      <div style="flex:1"><p class="pt">${ph.title}</p><p class="ps">${ph.sub}</p>
+      ${now&&ph.next?`<p class="pnx">次のステップへ：${ph.next}</p>`:''}
+      </div>
+      <span class="pbg ${done?'bgd':now?'bgn':'bgx'}">${done?'達成':now?'進行中':ph.id===cur+1?'次のステップ':'まだ先'}</span>
+    </div>`;
+  }).join('');
+}
+
+// ---- Report ----
+let reportPreset=14;
+function initReportDates(){
+  const d=new Date(),t=toISO(d); d.setDate(d.getDate()-13);
+  document.getElementById('from-date').value=toISO(d);
+  document.getElementById('to-date').value=t;
+}
+initReportDates();
+document.querySelectorAll('.pbtn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.pbtn').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); reportPreset=+b.dataset.d;
+  document.getElementById('custom-range').style.display=reportPreset===0?'block':'none';
+  if(reportPreset>0) buildReport(reportPreset);
+  else buildReportCustom();
+}));
+document.getElementById('from-date').addEventListener('change',buildReportCustom);
+document.getElementById('to-date').addEventListener('change',buildReportCustom);
+function buildReportCustom(){
+  const f=document.getElementById('from-date').value;
+  const t=document.getElementById('to-date').value;
+  if(f&&t) buildReportRange(f,t);
+}
+function buildReport(days){
+  const to=new Date(),from=new Date(); from.setDate(to.getDate()-days+1);
+  buildReportRange(toISO(from),toISO(to));
+}
+function buildReportRange(fromS,toS){
+  const from=new Date(fromS+'T00:00:00'),to=new Date(toS+'T00:00:00');
+  const days=Math.round((to-from)/86400000)+1;
+  let recDays=0,moodS=0,moodN=0,sleepS=0,sleepN=0,fatS=0,fatN=0,out=0,ddays=0;
+  const hls=[];
+  for(let i=0;i<days;i++){
+    const d=new Date(from); d.setDate(from.getDate()+i);
+    const k=toISO(d), r=records[k];
+    if(!r) continue; recDays++;
+    if(r.mood!=null){moodS+=r.mood;moodN++}
+    if(r.sleepHours!=null){sleepS+=r.sleepHours;sleepN++}
+    if(r.fatigue!=null){fatS+=r.fatigue;fatN++}
+    if(r.activities?.includes('outside')) out++;
+    if(r.diary?.trim()){ddays++;hls.push({date:k,text:r.diary.trim()})}
+  }
+  const rate=days?Math.round(recDays/days*100):0;
+  const moodAvg=moodN?(moodS/moodN).toFixed(1):'–';
+  const sleepAvg=sleepN?(sleepS/sleepN).toFixed(1):'–';
+  const fatAvg=fatN?(fatS/fatN).toFixed(1):'–';
+
+  document.getElementById('period-lbl').textContent=`集計期間：${fmtShort(fromS)}〜${fmtShort(toS)}（${days}日間）`;
+  document.getElementById('stat-grid').innerHTML=[
+    ['記録達成率',rate,'%'],['平均気分',moodAvg,'/ 5'],
+    ['平均睡眠',sleepAvg,'h'],['外出日数',out,'日'],
+    ['平均疲労感',fatAvg,'/ 5'],['日記記録日数',ddays,'日']
+  ].map(([l,v,u])=>`<div class="sc"><p class="sl_">${l}</p><p class="sv_">${v}<span class="su_">${u}</span></p></div>`).join('');
+
+  const recent=hls.slice(-3).reverse();
+  document.getElementById('diary-hl').innerHTML=recent.length
+    ? recent.map(h=>`<div class="de"><p class="dd_">${fmtShort(h.date)}</p><p class="dt_">${h.text.slice(0,80)}${h.text.length>80?'…':''}</p></div>`).join('')
+    : '<p style="font-size:13px;color:var(--tx3);padding:8px 0">この期間の日記記録はありません</p>';
+}
+</script>
+</body>
+</html>
